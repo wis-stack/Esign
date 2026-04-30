@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E-Sign Document Review</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <main class="layout-grid">
+      <aside class="details-panel panel">
+        <div class="brand-row">
+          <div class="brand-block">
+            <p class="eyebrow">Secure signing link</p>
+            <h1>SQL E-Sign</h1>
+          </div>
+
+          <div class="left-status">
+            <span class="status-badge pending" id="statusBadge">Pending Signature</span>
+            <p class="status-caption" id="statusCaption" hidden></p>
+          </div>
+        </div>
+
+        <section class="details-section action-section">
+          <h2>Signing Actions</h2>
+
+          <div class="status-banner" id="statusBanner" hidden></div>
+
+          <div class="control-bar">
+            <button class="button secondary" id="downloadBtn" type="button">Download PDF</button>
+            <button class="button danger" id="rejectBtn" type="button">Reject</button>
+            <button class="button secondary toggle-button" id="editToggleBtn" type="button" aria-pressed="false">
+              Edit Mode: Off
+            </button>
+            <button class="button primary" id="submitBtn" type="button">Submit Signature</button>
+          </div>
+        </section>
+
+        <section class="details-section">
+          <h2>Document Details</h2>
+          <dl class="details-list">
+            <div>
+              <dt>Request No.</dt>
+              <dd>ES-2026-000128</dd>
+            </div>
+            <div>
+              <dt>Document No.</dt>
+              <dd>QT-2026-00452</dd>
+            </div>
+            <div>
+              <dt>Customer</dt>
+              <dd>A HOME FURNISHING &amp; SERVICE</dd>
+            </div>
+            <div>
+              <dt>Signer Email</dt>
+              <dd>tanwm@ahomefurnishing.com</dd>
+            </div>
+            <div>
+              <dt>Expiry Date</dt>
+              <dd>06/05/2026 11:59:59 PM</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="details-section note-section">
+          <h2>Review Notes</h2>
+          <p>Please review the quotation carefully before signing. Only the highlighted signature area on page one is editable during signing mode.</p>
+          <p>Use the secure link controls to download, reject, or submit the document after signature review is complete.</p>
+        </section>
+      </aside>
+
+      <section class="viewer-panel panel">
+        <div class="viewer-heading">
+          <h2>Document Review</h2>
+        </div>
+
+        <div class="pdf-workspace">
+          <div class="pdf-scroll">
+            <div class="pdf-pages" id="pdfPages">
+              <div class="pdf-page-frame" id="pdfPageFrame">
+                <canvas class="pdf-render-canvas" id="pdfRenderCanvas" aria-label="PDF document preview"></canvas>
+                <div class="pdf-fallback" id="pdfFallback" hidden>
+                  <h3>PDF preview unavailable</h3>
+                  <p>Your browser cannot display this PDF inline. Use the download button to open <strong>sample.pdf</strong>.</p>
+                </div>
+
+                <div class="signature-stage" id="signatureStage">
+                  <div class="edit-mask" id="editMask" aria-hidden="true"></div>
+
+                  <div class="sign-area-shell" id="signAreaShell">
+                    <div class="sign-area-label" id="signAreaLabel">Sign Here</div>
+                    <canvas id="signatureCanvas" aria-label="Signature drawing area"></canvas>
+                  </div>
+
+                  <div class="signature-toolbar" id="signatureToolbar" role="toolbar" aria-label="Signature tools">
+                    <button class="tool-button active" id="penToolBtn" data-tool="pen" type="button">Pen</button>
+                    <button class="tool-button" id="eraserToolBtn" data-tool="eraser" type="button">Eraser</button>
+                    <button class="tool-button" id="undoBtn" type="button">Undo</button>
+                    <button class="tool-button" id="clearBtn" type="button">Clear</button>
+                    <button class="tool-button primary-tool" id="doneBtn" type="button">Done</button>
+                  </div>
+                </div>
+              </div>
+              <div id="extraPdfPages"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="rejectModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rejectModalTitle">
+      <div class="modal-header">
+        <h3 id="rejectModalTitle">Reject Signing Request</h3>
+        <button class="icon-button" id="rejectCloseBtn" type="button" aria-label="Close reject modal">&times;</button>
+      </div>
+
+      <p class="modal-copy">Are you sure you want to reject this signing request?</p>
+
+      <label class="modal-label" for="rejectReason">Rejection reason</label>
+      <textarea
+        id="rejectReason"
+        class="modal-textarea"
+        rows="4"
+        placeholder="Enter a reason to help your internal team follow up."
+      ></textarea>
+
+      <div class="modal-actions">
+        <button class="button secondary" id="cancelRejectBtn" type="button">Cancel</button>
+        <button class="button danger" id="confirmRejectBtn" type="button">Confirm Reject</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="successModal" hidden>
+    <div class="modal-card compact" role="dialog" aria-modal="true" aria-labelledby="successModalTitle">
+      <div class="modal-header">
+        <h3 id="successModalTitle">Signature Submitted</h3>
+        <button class="icon-button" id="successCloseBtn" type="button" aria-label="Close success modal">&times;</button>
+      </div>
+
+      <p class="modal-copy">Your signed document has been submitted successfully.</p>
+
+      <div class="modal-actions">
+        <button class="button primary" id="successOkBtn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as pdfjsLib from "https://unpkg.com/pdfjs-dist@4.4.168/build/pdf.min.mjs";
+
+    window.pdfjsLib = pdfjsLib;
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://unpkg.com/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs";
+    window.dispatchEvent(new Event("pdfjsready"));
+  </script>
+  <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+  <script src="sample-pdf-data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
